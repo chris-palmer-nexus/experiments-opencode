@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nexus Stay - Agent Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f1f5f9; color: #1e293b; }
+    
+    .layout { display: flex; min-height: 100vh; }
+    
+    .sidebar { width: 260px; background: #0f172a; color: white; display: flex; flex-direction: column; }
+    .sidebar-header { padding: 1.25rem; border-bottom: 1px solid #1e293b; }
+    .sidebar-header h1 { font-size: 1.3rem; margin-bottom: 0.2rem; }
+    .sidebar-header .subtitle { opacity: 0.7; font-size: 0.8rem; }
+    
+    .sidebar-nav { flex: 1; padding: 1rem 0; overflow-y: auto; }
+    .nav-section { margin-bottom: 1rem; }
+    .nav-section-title { padding: 0.5rem 1.25rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.5; }
+    .nav-item { display: block; padding: 0.6rem 1.25rem; color: #94a3b8; text-decoration: none; cursor: pointer; transition: all 0.15s; }
+    .nav-item:hover { background: #1e293b; color: white; }
+    .nav-item.active { background: #2563eb; color: white; }
+    .nav-item .arrow { float: right; opacity: 0.5; }
+    .nav-item.active .arrow { transform: rotate(90deg); }
+    
+    .submenu { display: none; background: #1e293b; }
+    .submenu.show { display: block; }
+    .submenu .nav-item { padding-left: 2rem; font-size: 0.9rem; }
+    
+    .main-content { flex: 1; display: flex; flex-direction: column; }
+    
+    .top-bar { background: white; padding: 1rem 1.5rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; }
+    .top-bar .date { color: #64748b; font-size: 0.9rem; }
+    
+    .content-area { flex: 1; padding: 1.5rem; overflow-y: auto; }
+    
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .stat-card { background: white; padding: 1.25rem; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .stat-card .label { color: #64748b; font-size: 0.85rem; margin-bottom: 0.3rem; }
+    .stat-card .value { font-size: 2rem; font-weight: 700; color: #2563eb; }
+    
+    .panel { display: none; }
+    .panel.active { display: block; }
+    
+    .panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem; }
+    .panel-header h2 { font-size: 1.3rem; }
+    
+    .btn { padding: 0.6rem 1rem; border: none; border-radius: 6px; cursor: pointer; font-size: 0.9rem; font-weight: 500; }
+    .btn-primary { background: #2563eb; color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: #e2e8f0; color: #334155; }
+    .btn-secondary:hover { background: #cbd5e1; }
+    .btn-danger { background: #fee2e2; color: #dc2626; }
+    .btn-danger:hover { background: #fecaca; }
+    .btn-sm { padding: 0.4rem 0.7rem; font-size: 0.8rem; }
+    
+    .card { background: white; border-radius: 10px; padding: 1.25rem; box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 1rem; }
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem; }
+    .card h3 { font-size: 1.1rem; margin-bottom: 0.3rem; }
+    .card .meta { color: #64748b; font-size: 0.85rem; }
+    .card .badge { display: inline-block; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+    .badge-supplier { background: #dbeafe; color: #1d4ed8; }
+    .badge-customer { background: #dcfce7; color: #16a34a; }
+    .badge-pending { background: #fef3c7; color: #b45309; }
+    .badge-matched { background: #dbeafe; color: #1d4ed8; }
+    .badge-booked { background: #dcfce7; color: #16a34a; }
+    
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 1rem; }
+    
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; margin-bottom: 0.4rem; font-weight: 500; font-size: 0.9rem; }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 0.65rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem; }
+    .form-group textarea { min-height: 80px; resize: vertical; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1rem; }
+    
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 100; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-overlay.active { display: flex; }
+    .modal { background: white; border-radius: 12px; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; }
+    .modal-header { padding: 1.25rem; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; }
+    .modal-header h3 { font-size: 1.2rem; }
+    .modal-body { padding: 1.25rem; }
+    .modal-footer { padding: 1rem 1.25rem; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 0.5rem; }
+    
+    .detail-row { display: flex; padding: 0.5rem 0; border-bottom: 1px solid #f1f5f9; }
+    .detail-row:last-child { border-bottom: none; }
+    .detail-label { font-weight: 500; width: 140px; color: #64748b; }
+    .detail-value { flex: 1; }
+    
+    .room-tag { display: inline-block; background: #f1f5f9; padding: 0.3rem 0.6rem; border-radius: 4px; font-size: 0.8rem; margin: 0.2rem 0.2rem 0 0; }
+    
+    .match-result { border: 2px solid #22c55e; background: #f0fdf4; }
+    .match-score { font-weight: 700; color: #16a34a; }
+    
+    .empty { text-align: center; padding: 3rem; color: #94a3b8; }
+    
+    .actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap; }
+    
+    @media (max-width: 600px) {
+      .form-row, .form-row-3 { grid-template-columns: 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h1>Nexus Stay</h1>
+        <div class="subtitle">Agent Dashboard</div>
+      </div>
+      <nav class="sidebar-nav">
+        <div class="nav-section">
+          <div class="nav-section-title">Bookings</div>
+          <div class="nav-item" data-panel="bookings" onclick="toggleSubmenu(this, 'bookings-submenu')">
+            Bookings <span class="arrow">▶</span>
+          </div>
+          <div class="submenu" id="bookings-submenu">
+            <div class="nav-item" data-panel="requests" onclick="navigateTo('requests')">Create Request</div>
+            <div class="nav-item" data-panel="requests" onclick="navigateTo('requests')">Manage Requests</div>
+            <div class="nav-item" data-panel="bookings" onclick="navigateTo('bookings')">View All Bookings</div>
+          </div>
+        </div>
+        <div class="nav-section">
+          <div class="nav-section-title">Suppliers</div>
+          <div class="nav-item" data-panel="suppliers" onclick="toggleSubmenu(this, 'suppliers-submenu')">
+            Suppliers <span class="arrow">▶</span>
+          </div>
+          <div class="submenu" id="suppliers-submenu">
+            <div class="nav-item" data-panel="suppliers" onclick="openModal('supplierModal')">Add Supplier</div>
+            <div class="nav-item" data-panel="suppliers" onclick="navigateTo('suppliers')">Manage Suppliers</div>
+          </div>
+        </div>
+        <div class="nav-section">
+          <div class="nav-section-title">Customers</div>
+          <div class="nav-item" data-panel="customers" onclick="toggleSubmenu(this, 'customers-submenu')">
+            Customers <span class="arrow">▶</span>
+          </div>
+          <div class="submenu" id="customers-submenu">
+            <div class="nav-item" data-panel="customers" onclick="openModal('customerModal')">Add Customer</div>
+            <div class="nav-item" data-panel="customers" onclick="navigateTo('customers')">Manage Customers</div>
+          </div>
+        </div>
+        <div class="nav-section">
+          <div class="nav-section-title">Reports</div>
+          <div class="nav-item" data-panel="metrics" onclick="navigateTo('metrics')">Metrics Dashboard</div>
+        </div>
+      </nav>
+    </aside>
+    
+    <div class="main-content">
+      <div class="top-bar">
+        <div class="page-title" id="pageTitle">Booking Requests</div>
+        <div class="date" id="currentDate"></div>
+      </div>
+      
+      <div class="content-area">
+        <div class="stats">
+          <div class="stat-card">
+            <div class="label">Total Suppliers</div>
+            <div class="value" id="statSuppliers">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Total Customers</div>
+            <div class="value" id="statCustomers">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Open Requests</div>
+            <div class="value" id="statRequests">0</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Confirmed Bookings</div>
+            <div class="value" id="statBookings">0</div>
+          </div>
+        </div>
+        
+        <div id="requests" class="panel active">
+          <div class="panel-header">
+            <h2>Booking Requests</h2>
+            <button class="btn btn-primary" onclick="openModal('requestModal')">+ New Request</button>
+          </div>
+          <div id="requestsList"></div>
+        </div>
+        
+        <div id="suppliers" class="panel">
+          <div class="panel-header">
+            <h2>Supplier Businesses (Hotels)</h2>
+          </div>
+          <div id="suppliersList"></div>
+    </div>
+    
+    <div id="customers" class="panel">
+      <div class="panel-header">
+        <h2>Customer Businesses</h2>
+        <button class="btn btn-primary" onclick="openModal('customerModal')">+ Add Customer</button>
+      </div>
+      <div id="customersList"></div>
+    </div>
+    
+    <div id="bookings" class="panel">
+      <div class="panel-header">
+        <h2>Confirmed Bookings</h2>
+      </div>
+      <div id="bookingsList"></div>
+    </div>
+    
+    <div id="metrics" class="panel">
+      <div class="panel-header">
+        <h2>Metrics Dashboard</h2>
+        <button class="btn btn-secondary" onclick="loadMetrics()">Refresh</button>
+      </div>
+      <div id="metricsContent">
+        <div class="empty">Loading metrics...</div>
+      </div>
+    </div>
+    </div>
+    </div>
+  </div>
+  
+  <div id="requestModal" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>New Booking Request</h3>
+        <button class="btn btn-secondary" onclick="closeModal('requestModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="requestForm">
+          <div class="form-group">
+            <label>Customer</label>
+            <select id="reqCustomer" required></select>
+          </div>
+          <div class="form-row-3">
+            <div class="form-group">
+              <label>Number of People</label>
+              <input type="number" id="reqPeople" min="1" value="1" required>
+            </div>
+            <div class="form-group">
+              <label>Number of Rooms</label>
+              <input type="number" id="reqRooms" min="1" value="1" required>
+            </div>
+            <div class="form-group">
+              <label>Number of Nights</label>
+              <input type="number" id="reqNights" min="1" value="1" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Bed Type</label>
+              <select id="reqBedType" required>
+                <option value="any">Any</option>
+                <option value="single">Single</option>
+                <option value="double">Double</option>
+                <option value="twin">Twin</option>
+                <option value="queen">Queen</option>
+                <option value="king">King</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Check-in Date</label>
+              <input type="date" id="reqCheckIn" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Preferred City</label>
+              <input type="text" id="reqCity" placeholder="e.g. London" required>
+            </div>
+            <div class="form-group">
+              <label>Max Budget (per night)</label>
+              <input type="number" id="reqBudget" placeholder="Uses customer default if empty">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Min Price (per night)</label>
+              <input type="number" id="reqMinPrice" placeholder="Optional">
+            </div>
+            <div class="form-group">
+              <label>Override Customer Default</label>
+              <label style="display: flex; align-items: center; gap: 0.5rem; font-weight: normal;">
+                <input type="checkbox" id="reqOverrideDefault" style="width: auto;">
+                Allow custom budget outside customer range
+              </label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Required Amenities</label>
+            <select id="reqAmenities" multiple size="4">
+              <option value="wifi">WiFi</option>
+              <option value="pool">Pool</option>
+              <option value="gym">Gym</option>
+              <option value="parking">Parking</option>
+              <option value="restaurant">Restaurant</option>
+              <option value="spa">Spa</option>
+              <option value="air conditioning">Air Conditioning</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Special Requirements</label>
+            <textarea id="reqNotes" placeholder="Any additional requirements..."></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('requestModal')">Cancel</button>
+        <button class="btn btn-primary" onclick="createRequest()">Create Request</button>
+      </div>
+    </div>
+  </div>
+  
+  <div id="supplierModal" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="supplierModalTitle">Add Supplier</h3>
+        <button class="btn btn-secondary" onclick="closeModal('supplierModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="supplierForm">
+          <input type="hidden" id="supplierId">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Business Name</label>
+              <input type="text" id="supplierName" required>
+            </div>
+            <div class="form-group">
+              <label>Type</label>
+              <select id="supplierType" required>
+                <option value="hotel">Hotel</option>
+                <option value="resort">Resort</option>
+                <option value="boutique">Boutique Hotel</option>
+                <option value="inn">Inn</option>
+                <option value="lodging">Lodging</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>City</label>
+              <input type="text" id="supplierCity" required>
+            </div>
+            <div class="form-group">
+              <label>State</label>
+              <input type="text" id="supplierState" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Rating (1-5)</label>
+              <input type="number" id="supplierRating" min="1" max="5" step="0.1" value="4">
+            </div>
+            <div class="form-group">
+              <label>Markup % (your commission)</label>
+              <input type="number" id="supplierMarkup" min="0" max="50" value="10" required>
+              <small style="color: #64748b;">Percentage added to supplier's price</small>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Contact Email</label>
+            <input type="email" id="supplierEmail" required>
+          </div>
+          <div class="form-group">
+            <label>Amenities (comma separated)</label>
+            <input type="text" id="supplierAmenities" placeholder="wifi, pool, parking">
+          </div>
+          <h4 style="margin: 1rem 0 0.75rem;">Rooms</h4>
+          <div id="supplierRooms"></div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="addSupplierRoom()">+ Add Room</button>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('supplierModal')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveSupplier()">Save Supplier</button>
+      </div>
+    </div>
+  </div>
+  
+  <div id="customerModal" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="customerModalTitle">Add Customer</h3>
+        <button class="btn btn-secondary" onclick="closeModal('customerModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="customerForm">
+          <input type="hidden" id="customerId">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Company Name</label>
+              <input type="text" id="customerName" required>
+            </div>
+            <div class="form-group">
+              <label>Industry</label>
+              <select id="customerIndustry" required>
+                <option value="technology">Technology</option>
+                <option value="healthcare">Healthcare</option>
+                <option value="finance">Finance</option>
+                <option value="education">Education</option>
+                <option value="travel">Travel</option>
+                <option value="retail">Retail</option>
+                <option value="manufacturing">Manufacturing</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Contact Name</label>
+              <input type="text" id="customerContact" required>
+            </div>
+            <div class="form-group">
+              <label>Contact Email</label>
+              <input type="email" id="customerEmail" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Phone</label>
+            <input type="tel" id="customerPhone">
+          </div>
+          <h4 style="margin: 1rem 0 0.75rem; color: #2563eb;">Default Pricing Settings</h4>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Min Price (per night)</label>
+              <input type="number" id="customerMinPrice" value="50" min="0">
+            </div>
+            <div class="form-group">
+              <label>Max Price (per night)</label>
+              <input type="number" id="customerMaxPrice" value="500" min="0">
+            </div>
+          </div>
+          <div class="form-group">
+            <label style="display: flex; align-items: center; gap: 0.5rem;">
+              <input type="checkbox" id="customerOverridePrice" style="width: auto;">
+              Override default pricing (allow agent to set custom budget)
+            </label>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('customerModal')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveCustomer()">Save Customer</button>
+      </div>
+    </div>
+  </div>
+  
+  <div id="matchModal" class="modal-overlay">
+    <div class="modal" style="max-width: 800px;">
+      <div class="modal-header">
+        <h3>Find Suppliers for Request</h3>
+        <button class="btn btn-secondary" onclick="closeModal('matchModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="matchRequestDetails"></div>
+        
+        <div style="background: #f8fafc; padding: 1rem; border-radius: 8px; margin: 1rem 0;">
+          <h4 style="margin: 0 0 0.75rem; font-size: 0.95rem;">Filter & Sort Suppliers</h4>
+          <div style="display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;">
+            <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 120px;">
+              <label style="font-size: 0.8rem;">Min Price</label>
+              <input type="number" id="filterMinPrice" placeholder="Min $" onchange="updateMatchFilters()">
+            </div>
+            <div class="form-group" style="margin-bottom: 0; flex: 1; min-width: 120px;">
+              <label style="font-size: 0.8rem;">Max Price</label>
+              <input type="number" id="filterMaxPrice" placeholder="Max $" onchange="updateMatchFilters()">
+            </div>
+            <div class="form-group" style="margin-bottom: 0; min-width: 150px;">
+              <label style="font-size: 0.8rem;">Sort By</label>
+              <select id="filterSort" onchange="updateMatchFilters()">
+                <option value="score">Best Match</option>
+                <option value="rating">Highest Rated</option>
+                <option value="price_low">Price: Low to High</option>
+                <option value="price_high">Price: High to Low</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        
+        <h4 style="margin: 1.5rem 0 1rem;">Matching Suppliers</h4>
+        <div id="matchesList"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('matchModal')">Close</button>
+      </div>
+    </div>
+  </div>
+  
+  <div id="editRequestModal" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Edit Booking Request</h3>
+        <button class="btn btn-secondary" onclick="closeModal('editRequestModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="editRequestForm">
+          <input type="hidden" id="editRequestId">
+          <input type="hidden" id="editReqCustomer">
+          <div class="form-group">
+            <label>Customer</label>
+            <input type="text" id="editReqCustomerName" readonly style="background: #f1f5f9;">
+          </div>
+          <div class="form-row-3">
+            <div class="form-group">
+              <label>Number of People</label>
+              <input type="number" id="editReqPeople" min="1" required>
+            </div>
+            <div class="form-group">
+              <label>Number of Rooms</label>
+              <input type="number" id="editReqRooms" min="1" required>
+            </div>
+            <div class="form-group">
+              <label>Number of Nights</label>
+              <input type="number" id="editReqNights" min="1" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Bed Type</label>
+              <select id="editReqBedType" required>
+                <option value="any">Any</option>
+                <option value="single">Single</option>
+                <option value="double">Double</option>
+                <option value="twin">Twin</option>
+                <option value="queen">Queen</option>
+                <option value="king">King</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Check-in Date</label>
+              <input type="date" id="editReqCheckIn" required>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Preferred City</label>
+              <input type="text" id="editReqCity" required>
+            </div>
+            <div class="form-group">
+              <label>Max Budget (per night)</label>
+              <input type="number" id="editReqBudget">
+              <small style="color: #64748b;">Leave empty to use customer's default</small>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Min Price (per night)</label>
+              <input type="number" id="editReqMinPrice">
+            </div>
+            <div class="form-group">
+              <label>Override Customer Default</label>
+              <label style="display: flex; align-items: center; gap: 0.5rem; font-weight: normal;">
+                <input type="checkbox" id="editReqOverrideDefault" style="width: auto;">
+                Allow custom price outside range
+              </label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Required Amenities</label>
+            <select id="editReqAmenities" multiple size="4">
+              <option value="wifi">WiFi</option>
+              <option value="pool">Pool</option>
+              <option value="gym">Gym</option>
+              <option value="parking">Parking</option>
+              <option value="restaurant">Restaurant</option>
+              <option value="spa">Spa</option>
+              <option value="air conditioning">Air Conditioning</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Special Requirements</label>
+            <textarea id="editReqNotes"></textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('editRequestModal')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveEditedRequest()">Save Changes</button>
+      </div>
+    </div>
+  </div>
+  
+  <div id="bookingModal" class="modal-overlay">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Create Booking</h3>
+        <button class="btn btn-secondary" onclick="closeModal('bookingModal')">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="bookingForm">
+          <input type="hidden" id="bookingRequestId">
+          <input type="hidden" id="bookingSupplierId">
+          <div class="detail-row">
+            <div class="detail-label">Customer</div>
+            <div class="detail-value" id="bookingCustomer"></div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Supplier</div>
+            <div class="detail-value" id="bookingSupplier"></div>
+          </div>
+          <div class="form-group" style="margin-top: 1rem;">
+            <label>Select Room</label>
+            <select id="bookingRoom" required></select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Check-in</label>
+              <input type="date" id="bookingCheckIn" required>
+            </div>
+            <div class="form-group">
+              <label>Check-out</label>
+              <input type="date" id="bookingCheckOut" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Rooms to Book</label>
+            <input type="number" id="bookingRooms" min="1" value="1" required>
+          </div>
+          <div class="detail-row" style="margin-top: 1rem;">
+            <div class="detail-label">Customer Pays</div>
+            <div class="detail-value" id="bookingTotal" style="font-weight: 700; color: #2563eb; font-size: 1.2rem;"></div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Your Commission</div>
+            <div class="detail-value" id="bookingCommission" style="font-weight: 600; color: #10b981;"></div>
+          </div>
+          <div class="detail-row" id="bonusRow" style="display:none;">
+            <div class="detail-label">Promo Bonus</div>
+            <div class="detail-value" id="bookingBonus" style="font-weight: 600; color: #f59e0b;"></div>
+          </div>
+          <div class="detail-row" style="background: #f0fdf4; margin-top: 0.5rem; padding: 0.75rem; border-radius: 6px;">
+            <div class="detail-label">Your Total Earnings</div>
+            <div class="detail-value" id="bookingEarnings" style="font-weight: 700; color: #16a34a; font-size: 1.1rem;"></div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeModal('bookingModal')">Cancel</button>
+        <button class="btn btn-primary" onclick="confirmBooking()">Confirm Booking</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = '/api';
+    let suppliers = [], customers = [], requests = [], bookings = [];
+    let editingSupplierId = null, editingCustomerId = null;
+    
+    document.getElementById('currentDate').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    
+    function toggleSubmenu(el, submenuId) {
+      const submenu = document.getElementById(submenuId);
+      const isOpen = submenu.classList.contains('show');
+      document.querySelectorAll('.submenu').forEach(s => s.classList.remove('show'));
+      if (!isOpen) {
+        submenu.classList.add('show');
+      }
+    }
+    
+    function navigateTo(panelId) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(panelId).classList.add('active');
+      
+      const titles = {
+        'requests': 'Booking Requests',
+        'suppliers': 'Suppliers',
+        'customers': 'Customers',
+        'bookings': 'Bookings',
+        'metrics': 'Metrics Dashboard'
+      };
+      document.getElementById('pageTitle').textContent = titles[panelId] || 'Dashboard';
+      
+      if (panelId === 'metrics') {
+        loadMetrics();
+      }
+    }
+    
+    function openModal(id) { document.getElementById(id).classList.add('active'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+    
+    async function loadData() {
+      suppliers = await fetch(`${API}/suppliers`).then(r => r.json());
+      customers = await fetch(`${API}/customers`).then(r => r.json());
+      requests = await fetch(`${API}/requests`).then(r => r.json());
+      bookings = await fetch(`${API}/bookings`).then(r => r.json());
+      updateStats();
+      renderAll();
+    }
+    
+    function updateStats() {
+      document.getElementById('statSuppliers').textContent = suppliers.length;
+      document.getElementById('statCustomers').textContent = customers.length;
+      document.getElementById('statRequests').textContent = requests.filter(r => r.status === 'open').length;
+      document.getElementById('statBookings').textContent = bookings.length;
+    }
+    
+    async function loadMetrics() {
+      const data = await fetch(`${API}/metrics`).then(r => r.json());
+      
+      const container = document.getElementById('metricsContent');
+      const cityBars = Object.entries(data.bookingsByCity)
+        .sort((a, b) => b[1].revenue - a[1].revenue)
+        .map(([city, info]) => {
+          const pct = Math.round((info.revenue / data.totalRevenue) * 100);
+          return `<div style="margin-bottom: 1rem;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:0.3rem;">
+              <span>${city}</span>
+              <span>£${info.revenue.toLocaleString()} (${info.count} bookings)</span>
+            </div>
+            <div style="background:#e2e8f0; height:24px; border-radius:4px; overflow:hidden;">
+              <div style="background:#2563eb; height:100%; width:${pct}%;"></div>
+            </div>
+          </div>`;
+        }).join('');
+      
+      const roomBars = data.roomPerformance.map(r => {
+        const pct = Math.round((r.revenue / data.totalRevenue) * 100);
+        return `<div style="margin-bottom: 0.75rem;">
+          <div style="display:flex; justify-content:space-between; margin-bottom:0.3rem;">
+            <span>${r.type}</span>
+            <span>£${r.revenue.toLocaleString()} (${r.count} bookings)</span>
+          </div>
+          <div style="background:#e2e8f0; height:20px; border-radius:4px; overflow:hidden;">
+            <div style="background:#10b981; height:100%; width:${pct}%;"></div>
+          </div>
+        </div>`;
+      }).join('');
+      
+      const hotelTable = data.hotelPerformance.slice(0, 10).map((h, i) => `
+        <tr>
+          <td style="padding:0.75rem; border-bottom:1px solid #e2e8f0;">${i + 1}</td>
+          <td style="padding:0.75rem; border-bottom:1px solid #e2e8f0;">${h.name}</td>
+          <td style="padding:0.75rem; border-bottom:1px solid #e2e8f0;">${h.bookings}</td>
+          <td style="padding:0.75rem; border-bottom:1px solid #e2e8f0;">${h.markupPercent || 0}%</td>
+          <td style="padding:0.75rem; border-bottom:1px solid #e2e8f0; font-weight:600;">£${h.revenue.toLocaleString()}</td>
+          <td style="padding:0.75rem; border-bottom:1px solid #e2e8f0; color:#10b981; font-weight:600;">£${h.profit?.toLocaleString() || 0}</td>
+        </tr>
+      `).join('');
+      
+      container.innerHTML = `
+        <div class="stats" style="margin-bottom:1.5rem;">
+          <div class="stat-card">
+            <div class="label">Total Bookings</div>
+            <div class="value">${data.totalBookings}</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Total Revenue</div>
+            <div class="value">£${data.totalRevenue.toLocaleString()}</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Total Profit (Markup)</div>
+            <div class="value" style="color:#10b981;">£${data.totalProfit?.toLocaleString() || 0}</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Total Bonus Earned</div>
+            <div class="value" style="color:#f59e0b;">£${data.totalBonus?.toLocaleString() || 0}</div>
+          </div>
+        </div>
+        
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; margin-bottom:1.5rem;">
+          <div class="card">
+            <h3 style="margin-bottom:1rem;">Best Performing Hotel</h3>
+            <div style="text-align:center; padding:1rem;">
+              <div style="font-size:1.5rem; font-weight:700; color:#2563eb;">${data.bestHotel?.name || 'N/A'}</div>
+              <div style="color:#64748b;">${data.bestHotel?.bookings} bookings · £${data.bestHotel?.revenue?.toLocaleString()}</div>
+            </div>
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:1rem;">Best Performing Room Type</h3>
+            <div style="text-align:center; padding:1rem;">
+              <div style="font-size:1.5rem; font-weight:700; color:#10b981;">${data.bestRoomType?.type || 'N/A'}</div>
+              <div style="color:#64748b;">${data.bestRoomType?.count} bookings · £${data.bestRoomType?.revenue?.toLocaleString()}</div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="card" style="margin-bottom:1.5rem;">
+          <h3 style="margin-bottom:1rem;">Most Common Booking Type</h3>
+          <div style="font-size:1.2rem; font-weight:600;">${data.mostCommonBookingType?.type || 'N/A'}</div>
+          <div style="color:#64748b;">${data.mostCommonBookingType?.count} bookings</div>
+        </div>
+        
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; margin-bottom:1.5rem;">
+          <div class="card">
+            <h3 style="margin-bottom:1rem;">Bookings by City</h3>
+            ${cityBars}
+          </div>
+          <div class="card">
+            <h3 style="margin-bottom:1rem;">Revenue by Room Type</h3>
+            ${roomBars}
+          </div>
+        </div>
+        
+        <div class="card">
+          <h3 style="margin-bottom:1rem;">Top Hotels by Revenue</h3>
+          <table style="width:100%; border-collapse:collapse;">
+            <thead>
+              <tr style="background:#f8fafc;">
+                <th style="padding:0.75rem; text-align:left; border-bottom:2px solid #e2e8f0;">#</th>
+                <th style="padding:0.75rem; text-align:left; border-bottom:2px solid #e2e8f0;">Hotel</th>
+                <th style="padding:0.75rem; text-align:left; border-bottom:2px solid #e2e8f0;">Bookings</th>
+                <th style="padding:0.75rem; text-align:left; border-bottom:2px solid #e2e8f0;">Markup</th>
+                <th style="padding:0.75rem; text-align:left; border-bottom:2px solid #e2e8f0;">Revenue</th>
+                <th style="padding:0.75rem; text-align:left; border-bottom:2px solid #e2e8f0;">Profit</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${hotelTable}
+            </tbody>
+          </table>
+        </div>
+        
+        <div class="card" style="margin-top:1.5rem;">
+          <h3 style="margin-bottom:1rem;">Top Customers</h3>
+          <div style="display:flex; gap:1rem; flex-wrap:wrap;">
+            ${data.topCustomers.map((c, i) => `
+              <div style="background:#f8fafc; padding:0.75rem 1rem; border-radius:6px; text-align:center;">
+                <div style="font-weight:600;">${i + 1}. ${c[0]}</div>
+                <div style="color:#64748b; font-size:0.9rem;">${c[1]} bookings</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+    
+    function renderAll() {
+      renderSuppliers();
+      renderCustomers();
+      renderRequests();
+      renderBookings();
+      populateDropdowns();
+    }
+    
+    function renderSuppliers() {
+      const list = document.getElementById('suppliersList');
+      if (!suppliers.length) {
+        list.innerHTML = '<div class="empty">No suppliers yet. Click "+ Add Supplier" to get started.</div>';
+        return;
+      }
+      list.innerHTML = suppliers.map(s => {
+        const markup = s.markupPercent || 0;
+        const promoRooms = (s.rooms || []).filter(r => r.promoBonus > 0);
+        return `
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>${s.name}</h3>
+              <div class="meta">${s.type} · ${s.location.city} · ★ ${s.rating}</div>
+            </div>
+            <span class="badge badge-supplier">${s.rooms.length} rooms</span>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Markup</div>
+            <div class="detail-value" style="color: #10b981; font-weight: 600;">${markup}% commission</div>
+          </div>
+          ${promoRooms.length > 0 ? `
+          <div class="detail-row">
+            <div class="detail-label">Promo Rooms</div>
+            <div class="detail-value">
+              ${promoRooms.map(r => `<span class="room-tag" style="background:#fef3c7; color:#b45309;">${r.type} (+£${r.promoBonus} bonus)</span>`).join('')}
+            </div>
+          </div>
+          ` : ''}
+          <details style="margin-top: 0.75rem;">
+            <summary style="cursor: pointer; color: #3b82f6; font-weight: 500;">Rooms (${s.rooms.length})</summary>
+            <div style="margin-top: 0.5rem; padding: 0.5rem; background: #f8fafc; border-radius: 6px;">
+              ${s.rooms.map(r => `
+                <div style="display: flex; justify-content: space-between; padding: 0.25rem 0; border-bottom: 1px solid #e2e8f0;">
+                  <span>${r.type}</span>
+                  <span>£${r.pricePerNight}/night ${r.promoBonus ? `<span style="color: #f59e0b;">(+£${r.promoBonus} bonus)</span>` : ''}</span>
+                </div>
+              `).join('')}
+            </div>
+          </details>
+          <div style="margin-top: 0.75rem;">${(s.amenities || []).map(a => `<span class="room-tag">${a}</span>`).join('')}</div>
+          <div class="actions">
+            <button class="btn btn-secondary btn-sm" onclick="editSupplier('${s.id}')">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteSupplier('${s.id}')">Delete</button>
+          </div>
+        </div>
+      `}).join('');
+    }
+    
+    function renderCustomers() {
+      const list = document.getElementById('customersList');
+      if (!customers.length) {
+        list.innerHTML = '<div class="empty">No customers yet. Click "+ Add Customer" to get started.</div>';
+        return;
+      }
+      list.innerHTML = customers.map(c => {
+        const settings = c.settings || { minPrice: 50, maxPrice: 500, overridePrice: false };
+        return `
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>${c.name}</h3>
+              <div class="meta">${c.industry}</div>
+            </div>
+            <span class="badge badge-customer">Customer</span>
+          </div>
+          <div class="meta">${c.contactName} · ${c.contactEmail}</div>
+          <div class="detail-row" style="margin-top: 0.75rem;">
+            <div class="detail-label">Default Pricing:</div>
+            <div class="detail-value">
+              $${settings.minPrice} - $${settings.maxPrice}/night
+              ${settings.overridePrice ? '<span class="badge" style="background:#fef3c7; color:#b45309; margin-left:0.5rem;">Custom budget allowed</span>' : ''}
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn btn-secondary btn-sm" onclick="editCustomer('${c.id}')">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteCustomer('${c.id}')">Delete</button>
+          </div>
+        </div>
+      `}).join('');
+    }
+    
+    function renderRequests() {
+      const openRequests = requests.filter(r => r.status !== 'booked').sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+      const list = document.getElementById('requestsList');
+      if (!openRequests.length) {
+        list.innerHTML = '<div class="empty">No open booking requests. Create a new request from the sidebar.</div>';
+        return;
+      }
+      list.innerHTML = openRequests.map(r => {
+        const customer = customers.find(c => c.id === r.customerId);
+        const customerName = customer ? customer.name : 'Unknown';
+        const settings = customer?.settings || { minPrice: 0, maxPrice: 9999 };
+        const statusBadge = r.status === 'booked' ? 'badge-booked' : r.status === 'matched' ? 'badge-matched' : 'badge-pending';
+        return `
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>${customerName}</h3>
+                <div class="meta">${r.people} people · ${r.rooms} rooms · ${r.nights} nights · ${r.city}</div>
+              </div>
+              <span class="badge ${statusBadge}">${r.status.toUpperCase()}</span>
+            </div>
+            <div class="detail-row">
+              <div class="detail-label">Check-in</div>
+              <div class="detail-value">${r.checkIn}</div>
+            </div>
+            <div class="detail-row">
+              <div class="detail-label">Bed Type</div>
+              <div class="detail-value">${r.bedType}</div>
+            </div>
+            <div class="detail-row">
+              <div class="detail-label">Price Range</div>
+              <div class="detail-value">£${settings.minPrice} - £${settings.maxPrice}/night</div>
+            </div>
+            ${r.budget ? `<div class="detail-row"><div class="detail-label">Max Budget</div><div class="detail-value">£${r.budget}/night</div></div>` : ''}
+            ${r.notes ? `<div class="detail-row"><div class="detail-label">Notes</div><div class="detail-value">${r.notes}</div></div>` : ''}
+            <div class="actions">
+              <button class="btn btn-primary btn-sm" onclick="findMatches('${r.id}')">Find Suppliers</button>
+              <button class="btn btn-secondary btn-sm" onclick="editRequest('${r.id}')">Edit</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteRequest('${r.id}')">Delete</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+    
+    function renderBookings() {
+      const list = document.getElementById('bookingsList');
+      if (!bookings.length) {
+        list.innerHTML = '<div class="empty">No bookings yet.</div>';
+        return;
+      }
+      list.innerHTML = bookings.map(b => `
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>${b.customerName}</h3>
+              <div class="meta">${b.supplierName}</div>
+            </div>
+            <span class="badge badge-booked">CONFIRMED</span>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Room Type</div>
+            <div class="detail-value">${b.roomType}</div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Dates</div>
+            <div class="detail-value">${b.checkIn} to ${b.checkOut}</div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Rooms</div>
+            <div class="detail-value">${b.numberOfRooms}</div>
+          </div>
+          <div class="detail-row">
+            <div class="detail-label">Total</div>
+            <div class="detail-value" style="font-weight: 700; color: #2563eb;">$${b.totalPrice.toFixed(2)}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+    
+    function populateDropdowns() {
+      const reqCustomer = document.getElementById('reqCustomer');
+      reqCustomer.innerHTML = '<option value="">Select customer...</option>' + 
+        customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      
+      reqCustomer.addEventListener('change', function() {
+        const customer = customers.find(c => c.id === this.value);
+        const budgetInput = document.getElementById('reqBudget');
+        if (customer && customer.settings && !customer.settings.overridePrice) {
+          budgetInput.placeholder = `Default: $${customer.settings.maxPrice}/night`;
+        } else {
+          budgetInput.placeholder = 'e.g. 300';
+        }
+      });
+      
+      const matchSelect = document.getElementById('matchBuyer');
+      if (matchSelect) {
+        matchSelect.innerHTML = '<option value="">Select a company...</option>' + 
+          customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      }
+    }
+    
+    async function createRequest() {
+      const customerId = document.getElementById('reqCustomer').value;
+      if (!customerId) return alert('Please select a customer');
+      
+      const customer = customers.find(c => c.id === customerId);
+      const amenities = Array.from(document.getElementById('reqAmenities').selectedOptions).map(o => o.value);
+      const overrideDefault = document.getElementById('reqOverrideDefault').checked;
+      
+      let budget = document.getElementById('reqBudget').value;
+      let minPrice = document.getElementById('reqMinPrice').value;
+      
+      if (!overrideDefault && customer && customer.settings) {
+        if (!budget) budget = customer.settings.maxPrice;
+        if (!minPrice) minPrice = customer.settings.minPrice;
+      }
+      
+      const request = {
+        customerId,
+        people: parseInt(document.getElementById('reqPeople').value),
+        rooms: parseInt(document.getElementById('reqRooms').value),
+        nights: parseInt(document.getElementById('reqNights').value),
+        bedType: document.getElementById('reqBedType').value,
+        checkIn: document.getElementById('reqCheckIn').value,
+        city: document.getElementById('reqCity').value,
+        budget: budget ? parseInt(budget) : null,
+        minPrice: minPrice ? parseInt(minPrice) : null,
+        overrideDefault,
+        amenities,
+        notes: document.getElementById('reqNotes').value,
+        status: 'open'
+      };
+      
+      await fetch(`${API}/requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request)
+      });
+      
+      closeModal('requestModal');
+      document.getElementById('requestForm').reset();
+      loadData();
+    }
+    
+    async function deleteRequest(id) {
+      if (!confirm('Delete this request?')) return;
+      await fetch(`${API}/requests/${id}`, { method: 'DELETE' });
+      loadData();
+    }
+    
+    function addSupplierRoom() {
+      const container = document.getElementById('supplierRooms');
+      const roomId = Date.now();
+      container.innerHTML += `
+        <div class="card" id="room_${roomId}" style="margin-bottom: 0.5rem;">
+          <div class="form-row">
+            <div class="form-group" style="margin-bottom: 0.5rem;">
+              <label>Room Type</label>
+              <input type="text" class="room-type" placeholder="e.g. standard, deluxe">
+            </div>
+            <div class="form-group" style="margin-bottom: 0.5rem;">
+              <label>Price/night (supplier rate)</label>
+              <input type="number" class="room-price" placeholder="150">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group" style="margin-bottom: 0.5rem;">
+              <label>Bed Type</label>
+              <select class="room-bed">
+                <option value="any">Any</option>
+                <option value="single">Single</option>
+                <option value="double">Double</option>
+                <option value="twin">Twin</option>
+                <option value="queen">Queen</option>
+                <option value="king">King</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 0.5rem;">
+              <label>Available</label>
+              <input type="number" class="room-available" value="5">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Promo Bonus (£) - bonus we get if booked</label>
+            <input type="number" class="room-promo" value="0" min="0">
+          </div>
+          <button class="btn btn-danger btn-sm" onclick="document.getElementById('room_${roomId}').remove()">Remove</button>
+        </div>
+      `;
+    }
+    
+    async function saveSupplier() {
+      const rooms = [];
+      document.querySelectorAll('#supplierRooms .card').forEach(card => {
+        const type = card.querySelector('.room-type').value;
+        const price = parseInt(card.querySelector('.room-price').value);
+        const bed = card.querySelector('.room-bed').value;
+        const available = parseInt(card.querySelector('.room-available').value);
+        const promoBonus = parseInt(card.querySelector('.room-promo').value) || 0;
+        if (type && price) {
+          rooms.push({ type, pricePerNight: price, bedType: bed, available, promoBonus });
+        }
+      });
+      
+      const supplier = {
+        name: document.getElementById('supplierName').value,
+        type: document.getElementById('supplierType').value,
+        location: {
+          city: document.getElementById('supplierCity').value,
+          state: document.getElementById('supplierState').value,
+          country: 'UK'
+        },
+        rating: parseFloat(document.getElementById('supplierRating').value),
+        markupPercent: parseInt(document.getElementById('supplierMarkup').value) || 10,
+        contactEmail: document.getElementById('supplierEmail').value,
+        amenities: document.getElementById('supplierAmenities').value.split(',').map(a => a.trim()).filter(Boolean),
+        rooms
+      };
+      
+      if (editingSupplierId) {
+        await fetch(`${API}/suppliers/${editingSupplierId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(supplier)
+        });
+      } else {
+        await fetch(`${API}/suppliers`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(supplier)
+        });
+      }
+      
+      closeModal('supplierModal');
+      document.getElementById('supplierForm').reset();
+      document.getElementById('supplierRooms').innerHTML = '';
+      editingSupplierId = null;
+      document.getElementById('supplierModalTitle').textContent = 'Add Supplier';
+      loadData();
+    }
+    
+    function editSupplier(id) {
+      const s = suppliers.find(s => s.id === id);
+      if (!s) return;
+      editingSupplierId = id;
+      document.getElementById('supplierModalTitle').textContent = 'Edit Supplier';
+      document.getElementById('supplierName').value = s.name;
+      document.getElementById('supplierType').value = s.type;
+      document.getElementById('supplierCity').value = s.location.city;
+      document.getElementById('supplierState').value = s.location.state;
+      document.getElementById('supplierRating').value = s.rating;
+      document.getElementById('supplierEmail').value = s.contactEmail;
+      document.getElementById('supplierAmenities').value = (s.amenities || []).join(', ');
+      
+      const container = document.getElementById('supplierRooms');
+      container.innerHTML = '';
+      s.rooms.forEach(r => {
+        const roomId = Date.now() + Math.random();
+        container.innerHTML += `
+          <div class="card" id="room_${roomId}" style="margin-bottom: 0.5rem;">
+            <div class="form-row">
+              <div class="form-group" style="margin-bottom: 0.5rem;">
+                <label>Room Type</label>
+                <input type="text" class="room-type" value="${r.type}">
+              </div>
+              <div class="form-group" style="margin-bottom: 0.5rem;">
+                <label>Price/night</label>
+                <input type="number" class="room-price" value="${r.pricePerNight}">
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group" style="margin-bottom: 0.5rem;">
+                <label>Bed Type</label>
+                <select class="room-bed">
+                  <option value="any" ${r.bedType === 'any' ? 'selected' : ''}>Any</option>
+                  <option value="single" ${r.bedType === 'single' ? 'selected' : ''}>Single</option>
+                  <option value="double" ${r.bedType === 'double' ? 'selected' : ''}>Double</option>
+                  <option value="twin" ${r.bedType === 'twin' ? 'selected' : ''}>Twin</option>
+                  <option value="queen" ${r.bedType === 'queen' ? 'selected' : ''}>Queen</option>
+                  <option value="king" ${r.bedType === 'king' ? 'selected' : ''}>King</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom: 0.5rem;">
+                <label>Available</label>
+                <input type="number" class="room-available" value="${r.available}">
+              </div>
+            </div>
+            <button class="btn btn-danger btn-sm" onclick="document.getElementById('room_${roomId}').remove()">Remove</button>
+          </div>
+        `;
+      });
+      
+      openModal('supplierModal');
+    }
+    
+    async function deleteSupplier(id) {
+      if (!confirm('Delete this supplier?')) return;
+      await fetch(`${API}/suppliers/${id}`, { method: 'DELETE' });
+      loadData();
+    }
+    
+    async function saveCustomer() {
+      const customer = {
+        name: document.getElementById('customerName').value,
+        industry: document.getElementById('customerIndustry').value,
+        contactName: document.getElementById('customerContact').value,
+        contactEmail: document.getElementById('customerEmail').value,
+        phone: document.getElementById('customerPhone').value,
+        settings: {
+          minPrice: parseInt(document.getElementById('customerMinPrice').value) || 50,
+          maxPrice: parseInt(document.getElementById('customerMaxPrice').value) || 500,
+          overridePrice: document.getElementById('customerOverridePrice').checked
+        }
+      };
+      
+      if (editingCustomerId) {
+        await fetch(`${API}/customers/${editingCustomerId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(customer)
+        });
+      } else {
+        await fetch(`${API}/customers`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(customer)
+        });
+      }
+      
+      closeModal('customerModal');
+      document.getElementById('customerForm').reset();
+      editingCustomerId = null;
+      document.getElementById('customerModalTitle').textContent = 'Add Customer';
+      loadData();
+    }
+    
+    function editCustomer(id) {
+      const c = customers.find(c => c.id === id);
+      if (!c) return;
+      editingCustomerId = id;
+      document.getElementById('customerModalTitle').textContent = 'Edit Customer';
+      document.getElementById('customerName').value = c.name;
+      document.getElementById('customerIndustry').value = c.industry;
+      document.getElementById('customerContact').value = c.contactName;
+      document.getElementById('customerEmail').value = c.contactEmail;
+      document.getElementById('customerPhone').value = c.phone || '';
+      const settings = c.settings || { minPrice: 50, maxPrice: 500, overridePrice: false };
+      document.getElementById('customerMinPrice').value = settings.minPrice;
+      document.getElementById('customerMaxPrice').value = settings.maxPrice;
+      document.getElementById('customerOverridePrice').checked = settings.overridePrice;
+      openModal('customerModal');
+    }
+    
+    async function deleteCustomer(id) {
+      if (!confirm('Delete this customer?')) return;
+      await fetch(`${API}/customers/${id}`, { method: 'DELETE' });
+      loadData();
+    }
+    
+    function editRequest(id) {
+      const r = requests.find(r => r.id === id);
+      if (!r || r.status === 'booked') {
+        alert('Cannot edit a booked request');
+        return;
+      }
+      
+      const customer = customers.find(c => c.id === r.customerId);
+      
+      document.getElementById('editRequestId').value = r.id;
+      document.getElementById('editReqCustomer').value = r.customerId;
+      document.getElementById('editReqCustomerName').value = customer ? customer.name : 'Unknown';
+      document.getElementById('editReqPeople').value = r.people;
+      document.getElementById('editReqRooms').value = r.rooms;
+      document.getElementById('editReqNights').value = r.nights;
+      document.getElementById('editReqBedType').value = r.bedType || 'any';
+      document.getElementById('editReqCheckIn').value = r.checkIn;
+      document.getElementById('editReqCity').value = r.city;
+      document.getElementById('editReqBudget').value = r.budget || '';
+      document.getElementById('editReqMinPrice').value = r.minPrice || '';
+      document.getElementById('editReqOverrideDefault').checked = r.overrideDefault || false;
+      document.getElementById('editReqNotes').value = r.notes || '';
+      
+      const amenities = r.amenities || [];
+      Array.from(document.getElementById('editReqAmenities').options).forEach(opt => {
+        opt.selected = amenities.includes(opt.value);
+      });
+      
+      openModal('editRequestModal');
+    }
+    
+    function populateEditCustomerDropdown(selectedId) {
+      const select = document.getElementById('editReqCustomer');
+      select.innerHTML = customers.map(c => 
+        `<option value="${c.id}" ${c.id === selectedId ? 'selected' : ''}>${c.name}</option>`
+      ).join('');
+    }
+    
+    async function saveEditedRequest() {
+      const id = document.getElementById('editRequestId').value;
+      const amenities = Array.from(document.getElementById('editReqAmenities').selectedOptions).map(o => o.value);
+      const customerId = document.getElementById('editReqCustomer').value;
+      const customer = customers.find(c => c.id === customerId);
+      const overrideDefault = document.getElementById('editReqOverrideDefault').checked;
+      
+      let budget = document.getElementById('editReqBudget').value;
+      let minPrice = document.getElementById('editReqMinPrice').value;
+      
+      if (!overrideDefault && customer && customer.settings) {
+        if (!budget) budget = customer.settings.maxPrice;
+        if (!minPrice) minPrice = customer.settings.minPrice;
+      }
+      
+      const request = {
+        customerId,
+        people: parseInt(document.getElementById('editReqPeople').value),
+        rooms: parseInt(document.getElementById('editReqRooms').value),
+        nights: parseInt(document.getElementById('editReqNights').value),
+        bedType: document.getElementById('editReqBedType').value,
+        checkIn: document.getElementById('editReqCheckIn').value,
+        city: document.getElementById('editReqCity').value,
+        budget: budget ? parseInt(budget) : null,
+        minPrice: minPrice ? parseInt(minPrice) : null,
+        overrideDefault,
+        amenities,
+        notes: document.getElementById('editReqNotes').value,
+        status: 'open'
+      };
+      
+      await fetch(`${API}/requests/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request)
+      });
+      
+      closeModal('editRequestModal');
+      loadData();
+    }
+    
+    let currentMatches = [];
+    let currentRequestId = null;
+    
+    async function findMatches(requestId) {
+      const request = requests.find(r => r.id === requestId);
+      if (!request) return;
+      
+      currentRequestId = requestId;
+      const customer = customers.find(c => c.id === request.customerId);
+      
+      document.getElementById('matchRequestDetails').innerHTML = `
+        <div class="card">
+          <h3>Request from ${customer ? customer.name : 'Unknown'}</h3>
+          <div class="detail-row"><div class="detail-label">People</div><div class="detail-value">${request.people}</div></div>
+          <div class="detail-row"><div class="detail-label">Rooms</div><div class="detail-value">${request.rooms}</div></div>
+          <div class="detail-row"><div class="detail-label">Nights</div><div class="detail-value">${request.nights}</div></div>
+          <div class="detail-row"><div class="detail-label">City</div><div class="detail-value">${request.city}</div></div>
+          <div class="detail-row"><div class="detail-label">Bed Type</div><div class="detail-value">${request.bedType}</div></div>
+          ${request.budget ? `<div class="detail-row"><div class="detail-label">Budget</div><div class="detail-value">$${request.budget}/night</div></div>` : ''}
+        </div>
+      `;
+      
+      // Set default filter values from customer settings
+      const settings = customer?.settings || { minPrice: 0, maxPrice: 9999 };
+      document.getElementById('filterMinPrice').value = settings.minPrice || '';
+      document.getElementById('filterMaxPrice').value = settings.maxPrice || '';
+      
+      const matches = await fetch(`${API}/match-request?requestId=${requestId}`).then(r => r.json());
+      currentMatches = matches;
+      
+      renderMatches(matches);
+      openModal('matchModal');
+    }
+    
+    function renderMatches(matches) {
+      if (!matches.length) {
+        document.getElementById('matchesList').innerHTML = '<div class="empty">No matching suppliers found</div>';
+        return;
+      }
+      document.getElementById('matchesList').innerHTML = matches.map(m => `
+        <div class="card ${m.matched ? 'match-result' : ''}">
+          <div class="card-header">
+            <div>
+              <h3>${m.supplier.name}</h3>
+              <div class="meta">★ ${m.supplier.rating} · ${m.supplier.location.city}, ${m.supplier.location.state}</div>
+            </div>
+            ${m.matched ? '<span class="match-score">✓ MATCHED</span>' : ''}
+          </div>
+          <div style="margin-bottom: 0.75rem;">${(m.supplier.amenities || []).map(a => `<span class="room-tag">${a}</span>`).join('')}</div>
+          <h4>Available Rooms</h4>
+          ${m.rooms.map(r => `
+            <div class="room-item" style="display:flex; justify-content:space-between; padding:0.5rem; background:#f8fafc; border-radius:6px; margin-top:0.5rem;">
+              <span>${r.type} (${r.bedType} bed)</span>
+              <span style="font-weight:600;">$${r.pricePerNight}/night · ${r.available} avail</span>
+            </div>
+          `).join('')}
+          ${m.matched ? `<button class="btn btn-primary btn-sm" style="margin-top:0.75rem;" onclick="selectSupplier('${currentRequestId}', '${m.supplier.id}')">Select & Book</button>` : ''}
+        </div>
+      `).join('');
+    }
+    
+    function updateMatchFilters() {
+      const minPrice = parseInt(document.getElementById('filterMinPrice').value) || 0;
+      const maxPrice = parseInt(document.getElementById('filterMaxPrice').value) || 99999;
+      const sortBy = document.getElementById('filterSort').value;
+      
+      let filtered = currentMatches.map(m => {
+        const roomsInRange = m.rooms.filter(r => r.pricePerNight >= minPrice && r.pricePerNight <= maxPrice);
+        const lowestPrice = Math.min(...m.rooms.map(r => r.pricePerNight));
+        return { ...m, rooms: roomsInRange, lowestPrice };
+      }).filter(m => m.rooms.length > 0);
+      
+      if (sortBy === 'rating') {
+        filtered.sort((a, b) => b.supplier.rating - a.supplier.rating);
+      } else if (sortBy === 'price_low') {
+        filtered.sort((a, b) => a.lowestPrice - b.lowestPrice);
+      } else if (sortBy === 'price_high') {
+        filtered.sort((a, b) => b.lowestPrice - a.lowestPrice);
+      } else {
+        filtered.sort((a, b) => b.score - a.score);
+      }
+      
+      renderMatches(filtered);
+    }
+    
+    let selectedRequest = null, selectedSupplier = null;
+    
+    function selectSupplier(requestId, supplierId) {
+      selectedRequest = requests.find(r => r.id === requestId);
+      selectedSupplier = suppliers.find(s => s.id === supplierId);
+      
+      const customer = customers.find(c => c.id === selectedRequest.customerId);
+      
+      document.getElementById('bookingCustomer').textContent = customer ? customer.name : 'Unknown';
+      document.getElementById('bookingSupplier').textContent = selectedSupplier.name;
+      document.getElementById('bookingRequestId').value = requestId;
+      document.getElementById('bookingSupplierId').value = supplierId;
+      document.getElementById('bookingCheckIn').value = selectedRequest.checkIn;
+      
+      const checkIn = new Date(selectedRequest.checkIn);
+      const checkOut = new Date(checkIn);
+      checkOut.setDate(checkOut.getDate() + selectedRequest.nights);
+      document.getElementById('bookingCheckOut').value = checkOut.toISOString().split('T')[0];
+      
+      document.getElementById('bookingRooms').value = selectedRequest.rooms;
+      
+      const roomSelect = document.getElementById('bookingRoom');
+      roomSelect.innerHTML = selectedSupplier.rooms.map(r => 
+        `<option value="${r.id}" data-price="${r.pricePerNight}" data-promo="${r.promoBonus || 0}">${r.type} (${r.bedType}) - £${r.pricePerNight}/night${r.promoBonus ? ' + £' + r.promoBonus + ' bonus' : ''}</option>`
+      ).join('');
+      
+      updateBookingTotal();
+      closeModal('matchModal');
+      openModal('bookingModal');
+    }
+    
+    document.getElementById('bookingRoom').addEventListener('change', updateBookingTotal);
+    document.getElementById('bookingRooms').addEventListener('input', updateBookingTotal);
+    document.getElementById('bookingCheckIn').addEventListener('change', updateBookingTotal);
+    document.getElementById('bookingCheckOut').addEventListener('change', updateBookingTotal);
+    
+    function updateBookingTotal() {
+      const roomSelect = document.getElementById('bookingRoom');
+      const option = roomSelect.options[roomSelect.selectedIndex];
+      if (!option) return;
+      
+      const price = parseInt(option.dataset.price);
+      const promoBonus = parseInt(option.dataset.promo) || 0;
+      const rooms = parseInt(document.getElementById('bookingRooms').value) || 1;
+      const checkIn = new Date(document.getElementById('bookingCheckIn').value);
+      const checkOut = new Date(document.getElementById('bookingCheckOut').value);
+      const nights = Math.ceil((checkOut - checkIn) / (1000 * 60 * 60 * 24)) || 1;
+      
+      const total = price * rooms * nights;
+      const commission = Math.round(total * ((selectedSupplier?.markupPercent || 10) / 100));
+      const bonus = promoBonus * rooms * nights;
+      const earnings = commission + bonus;
+      
+      document.getElementById('bookingTotal').textContent = `£${total.toLocaleString()}`;
+      document.getElementById('bookingCommission').textContent = `£${commission.toLocaleString()} (${selectedSupplier?.markupPercent || 10}%)`;
+      document.getElementById('bookingBonus').textContent = `£${bonus.toLocaleString()}`;
+      document.getElementById('bookingEarnings').textContent = `£${earnings.toLocaleString()}`;
+      
+      if (bonus > 0) {
+        document.getElementById('bonusRow').style.display = 'flex';
+      } else {
+        document.getElementById('bonusRow').style.display = 'none';
+      }
+    }
+    
+    async function confirmBooking() {
+      const requestId = document.getElementById('bookingRequestId').value;
+      const supplierId = document.getElementById('bookingSupplierId').value;
+      const roomId = document.getElementById('bookingRoom').value;
+      const checkIn = document.getElementById('bookingCheckIn').value;
+      const checkOut = document.getElementById('bookingCheckOut').value;
+      const numberOfRooms = parseInt(document.getElementById('bookingRooms').value);
+      
+      const booking = {
+        requestId,
+        supplierId,
+        customerId: selectedRequest.customerId,
+        roomId,
+        checkIn,
+        checkOut,
+        numberOfRooms
+      };
+      
+      await fetch(`${API}/bookings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(booking)
+      });
+      
+      await fetch(`${API}/requests/${requestId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'booked' })
+      });
+      
+      closeModal('bookingModal');
+      loadData();
+    }
+    
+    loadData();
+  </script>
+</body>
+</html>
